@@ -1,0 +1,125 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  emailVerified DateTime?
+  name          String?
+  image         String?
+  createdAt     DateTime  @default(now())
+  accounts      Account[]
+  sessions      Session[]
+  scanJobs      ScanJob[]
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+model ScanJob {
+  id                  String         @id @default(cuid())
+  createdAt           DateTime       @default(now())
+  updatedAt           DateTime       @updatedAt
+  createdById         String
+  createdBy           User           @relation(fields: [createdById], references: [id], onDelete: Cascade)
+  status              ScanJobStatus  @default(QUEUED)
+  options             Json
+  totalDomains        Int            @default(0)
+  totalCandidates     Int            @default(0)
+  processedCandidates Int            @default(0)
+  errorsCount         Int            @default(0)
+  domainInputs        DomainInput[]
+  candidateUrls       CandidateUrl[]
+}
+
+enum ScanJobStatus {
+  QUEUED
+  RUNNING
+  DONE
+  FAILED
+}
+
+model DomainInput {
+  id        String   @id @default(cuid())
+  scanJobId String
+  scanJob   ScanJob  @relation(fields: [scanJobId], references: [id], onDelete: Cascade)
+  domain    String
+  createdAt DateTime @default(now())
+
+  @@index([scanJobId])
+}
+
+model CandidateUrl {
+  id               String    @id @default(cuid())
+  scanJobId        String
+  scanJob          ScanJob   @relation(fields: [scanJobId], references: [id], onDelete: Cascade)
+  domain           String
+  niche            String
+  url              String
+  title            String?
+  h1               String?
+  metaDescription  String?
+  year             Int?
+  score            Int       @default(0)
+  flags            String[]
+  hostingerMention Boolean   @default(false)
+  fetchedAt        DateTime?
+  error            String?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@index([scanJobId])
+  @@index([domain])
+  @@index([niche])
+  @@index([score])
+}
+
+model OutboundLink {
+  id             String   @id @default(cuid())
+  candidateUrlId String
+  sourceUrl      String
+  targetUrl      String
+  anchorText     String?
+  createdAt      DateTime @default(now())
+
+  @@index([candidateUrlId])
+  @@index([targetUrl])
+}
